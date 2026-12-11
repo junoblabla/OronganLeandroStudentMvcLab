@@ -1,0 +1,81 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using StudentMvcLab.Data;
+using StudentMvcLab.Models;
+
+namespace StudentMvcLab.Controllers;
+
+public class CoursesController : Controller
+{
+    private readonly AppDbContext _context;
+    public CoursesController(AppDbContext context) => _context = context;
+
+    private async Task LoadDepartments(int? selected = null)
+        => ViewBag.Departments = new SelectList(await _context.Departments.ToListAsync(), "Id", "Name", selected);
+
+    public async Task<IActionResult> Index()
+        => View(await _context.Courses.Include(c => c.Department).Include(c => c.Enrollments).ToListAsync());
+
+    public async Task<IActionResult> Create()
+    {
+        await LoadDepartments();
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind("Title,DepartmentId")] Course course)
+    {
+        if (!ModelState.IsValid)
+        {
+            await LoadDepartments(course.DepartmentId);
+            return View(course);
+        }
+        _context.Add(course);
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Edit(int id)
+    {
+        var course = await _context.Courses.FindAsync(id);
+        if (course == null) return NotFound();
+        await LoadDepartments(course.DepartmentId);
+        return View(course);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, [Bind("Id,Title,DepartmentId")] Course course)
+    {
+        if (id != course.Id) return NotFound();
+        if (!ModelState.IsValid)
+        {
+            await LoadDepartments(course.DepartmentId);
+            return View(course);
+        }
+        _context.Update(course);
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    public async Task<IActionResult> Delete(int id)
+    {
+        var course = await _context.Courses.Include(c => c.Department).FirstOrDefaultAsync(c => c.Id == id);
+        return course == null ? NotFound() : View(course);
+    }
+
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(int id)
+    {
+        var course = await _context.Courses.FindAsync(id);
+        if (course != null)
+        {
+            _context.Courses.Remove(course);
+            await _context.SaveChangesAsync();
+        }
+        return RedirectToAction(nameof(Index));
+    }
+}
